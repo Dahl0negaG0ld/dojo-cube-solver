@@ -1,17 +1,74 @@
-import { mkdirSync,readdirSync,readFileSync,writeFileSync } from 'node:fs';
-import {join} from 'node:path';
-import {Cube,moveName,rotate,inverse} from './cube.mjs';
-import {initTables,solve} from './twophase.mjs';
-const I=process.env.MAKEFUN_INPUT_DIR??'/input',O=process.env.MAKEFUN_OUTPUT_DIR??'/output';
-const maps=[[0,1,2,3,4,5],[1,2,0,4,5,3],[2,0,1,5,3,4]];
-initTables();
-const entries=readdirSync(I).sort().map(id=>({id,cube:Cube.fromFacelets(readFileSync(join(I,id,'cube.txt'),'utf8').trim()),best:null}));
-function save(e){const {id,best}=e; mkdirSync(join(O,id),{recursive:true});writeFileSync(join(O,id,'solution.txt'),best.map(moveName).join(' ')+'\n'); }
-function direct(e,budget){const {cube}=e;let best=e.best; for(const inv of [false,true])for(const map of maps){if(best && best.length<=16)continue;const c=rotate(inv?inverse(cube):cube,map);const {moves}=solve(c,{maxLength:best?best.length-1:22,nodes:budget});if(moves){let m=moves.map(x=>map.indexOf(Math.floor(x/3))*3+x%3);if(inv)m=m.reverse().map(x=>Math.floor(x/3)*3+2-x%3);if(cube.clone().apply(m).isSolved())best=m;}}
-e.best=best;}
-function premoves(e){const {cube}=e;let best=e.best; for(const pre of [0,2,3,5,6,8,9,11,12,14,15,17,1,4,7,10,13,16])for(const inv of [false,true])for(const map of maps){if(best && best.length<=16)continue;const base=inv?inverse(cube):cube;const c=rotate(new Cube().turn(pre).cornerMultiply(base).edgeMultiply(base),map);const {moves}=solve(c,{maxLength:best?best.length-2:22,nodes:260000});if(moves){let m=moves.map(x=>map.indexOf(Math.floor(x/3))*3+x%3);m.push(pre);if(inv)m=m.reverse().map(x=>Math.floor(x/3)*3+2-x%3);if((!best||m.length<best.length)&&cube.clone().apply(m).isSolved())best=m;}}
-e.best=best;}
-for(const e of entries){direct(e,1000000);if(!e.best)e.best=solve(e.cube,{maxLength:30,first:true,nodes:5000000}).moves;if(!e.best||!e.cube.clone().apply(e.best).isSolved())throw Error('Invalid solution');save(e);}
-for(const e of [...entries].sort((a,b)=>b.best.length-a.best.length)){direct(e,14000000);save(e);}
-for(const e of [...entries].sort((a,b)=>b.best.length-a.best.length)){premoves(e);save(e);}
-for(const e of entries)console.log(e.id,e.best.length);
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Cube, parseMoves, moveName, rotate } from './cube.mjs';
+import engine from './vendor/min2phase.cjs';
+
+const input = process.env.MAKEFUN_INPUT_DIR ?? '/input';
+const output = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const flips = [[0, 4, 5, 3, 1, 2], [3, 1, 5, 0, 4, 2], [3, 4, 2, 0, 1, 5]];
+const byLength = (a, b) => b.best.length - a.best.length;
+let remaining = 705_000;
+let workRemaining = 86_000_000;
+
+function accept(entry, result, map = null) {
+  let moves = parseMoves(result);
+  if (!moves) return;
+  if (map) moves = moves.map(move => map.indexOf((move / 3) | 0) * 3 + move % 3);
+  if (entry.best && moves.length >= entry.best.length) return;
+  if (!entry.cube.clone().apply(moves).isSolved()) throw Error('Invalid solution for ' + entry.id);
+  entry.best = moves;
+  mkdirSync(join(output, entry.id), { recursive: true });
+  writeFileSync(join(output, entry.id, 'solution.txt'), moves.map(moveName).join(' ') + '\n');
+}
+
+function run(entry, search, allowance, map = null, resume = false) {
+  const probes = Math.min(remaining, allowance);
+  if (probes <= 0 || workRemaining <= 0 || (resume && search.workExhausted)) return;
+  search.workLimit = Math.min(workRemaining, 500_000 + allowance * 250);
+  const facelets = map ? rotate(entry.cube, map).toFacelets() : entry.facelets;
+  const max = entry.best ? entry.best.length - 1 : 27;
+  const result = resume ? search.next(probes, probes, 0) : search.solution(facelets, max, probes, probes, 0);
+  remaining -= search.probe;
+  workRemaining -= search.work;
+  accept(entry, result, map);
+}
+
+engine.initFull();
+const entries = readdirSync(input).sort().map(id => {
+  const facelets = readFileSync(join(input, id, 'cube.txt'), 'utf8').trim();
+  const entry = { id, facelets, cube: Cube.fromFacelets(facelets), best: null, search: new engine.Search() };
+  run(entry, entry.search, 12_000);
+  if (!entry.best) run(entry, entry.search, 12_000, null, true);
+  if (!entry.best) {
+    const fallback = new engine.Search();
+    fallback.workLimit = 2_500_000;
+    const result = fallback.solution(entry.facelets, 30, 25_000, 0);
+    workRemaining -= fallback.work;
+    remaining -= fallback.probe;
+    accept(entry, result);
+  }
+  if (!entry.best) throw Error('No initial solution for ' + id);
+  return entry;
+});
+
+for (const entry of [...entries].sort(byLength)) {
+  if (entry.best.length <= 15) continue;
+  const probes = entry.best.length >= 18 ? 62_000 : entry.best.length === 17 ? 31_000 : 9_000;
+  run(entry, entry.search, probes, null, true);
+}
+for (const entry of [...entries].sort(byLength)) {
+  if (entry.best.length <= 15) continue;
+  for (const [index, map] of flips.entries()) {
+    const length = entry.best.length;
+    if (length <= 15) break;
+    const search = new engine.Search();
+    search.preMoveLimit = [2, 5, 9][index];
+    run(entry, search, length >= 18 ? 17_000 : length === 17 ? 8_000 : 3_000, map);
+  }
+}
+for (const entry of [...entries].sort(byLength)) {
+  if (entry.best.length <= 16) break;
+  run(entry, entry.search, entry.best.length >= 18 ? 25_000 : 13_000, null, true);
+}
+for (const entry of entries) console.log(entry.id, entry.best.length);
+console.log("Search work used", 86_000_000 - workRemaining, "probes used", 705_000 - remaining);

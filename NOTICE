@@ -28,3 +28,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+The runtime search engine, vendor/min2phase.cjs, is derived from min2phase.js
+by Shuang Chen, upstream commit 0ba83a6177d816f72af1a45c9015349da597456a.
+Source: https://github.com/cs0x7f/min2phase.js/tree/0ba83a6177d816f72af1a45c9015349da597456a
+Used under the MIT option documented in the upstream README.
+The upstream MIT license is reproduced in vendor/LICENSE.
+Local changes add typed transition tables, premove limits and a deterministic
+work budget. The release driver and validator are separate local implementations.
