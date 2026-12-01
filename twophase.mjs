@@ -325,13 +325,15 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
   const dist2 = (urtodf, urftodlf, frtobr, parity) =>
     Math.max(T.sliceURtoDFParity[(N_SLICE2 * urtodf + frtobr) * 2 + parity], T.sliceURFtoDLFParity[(N_SLICE2 * urftodlf + frtobr) * 2 + parity]);
 
+  const reject1 = (f,t,s,b) => T.sliceFlip[N_SLICE1*f+s]>b || T.sliceTwist[N_SLICE1*t+s]>b || T.flipTwist[f*N_TWIST+t]>b;
+  const reject2 = (e,c,s,p,b) => T.sliceURtoDFParity[(N_SLICE2*e+s)*2+p]>b || T.sliceURFtoDLFParity[(N_SLICE2*c+s)*2+p]>b;
   function phase2(depth, togo, urtodf, urftodlf, frtobr, parity, last) {
     if (++spent > nodes) {
       stop = true;
       return false;
     }
     if (togo === 0) return dist2(urtodf, urftodlf, frtobr, parity) === 0;
-    if (dist2(urtodf, urftodlf, frtobr, parity) > togo) return false;
+    if (reject2(urtodf,urftodlf,frtobr,parity,togo)) return false;
     const next = NEXT2[last];
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
@@ -370,21 +372,24 @@ export function solve(cube, { maxLength = 22, nodes = Infinity, first = false } 
     }
   }
 
-  function phase1(depth, togo, flip, twist, slice, last) {
+  function phase1(depth, togo, flip, twist, slice, last, checked = false) {
     if (++spent > nodes) {
       stop = true;
       return;
     }
     if (togo === 0) {
-      if (dist1(flip, twist, slice) === 0 && (depth === 0 || !IN_MOVES2[path[depth - 1]])) startPhase2(depth);
+      if (flip === 0 && twist === 0 && slice === 0 && (depth === 0 || !IN_MOVES2[path[depth - 1]])) startPhase2(depth);
       return;
     }
-    if (dist1(flip, twist, slice) > togo) return;
+    if (!checked && reject1(flip,twist,slice,togo)) return;
     const next = NEXT1[last];
+    const fbase=flip*18,tbase=twist*18,sbase=slice*18;
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
       path[depth] = m;
-      phase1(depth + 1, togo - 1, T.flip[flip * 18 + m], T.twist[twist * 18 + m], T.sliceMove[slice*18+m], (m / 3) | 0);
+      const f=T.flip[fbase+m], t=T.twist[tbase+m], sl=T.sliceMove[sbase+m];
+      if(togo>1 && reject1(f,t,sl,togo-1)){if(++spent>nodes){stop=true;return;}continue;}
+      phase1(depth + 1, togo - 1, f,t,sl, (m / 3) | 0, togo>1);
       if (stop) return;
     }
   }
