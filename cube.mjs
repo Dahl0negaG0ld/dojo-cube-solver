@@ -173,3 +173,5 @@ export function parseMoves(text) {
   }
   return out;
 }
+export function rotate(cube,map){const src=cube.toFacelets(),dst=new Array(54);const relabel=s=>[...s].map(f=>FACES[map[FACES.indexOf(f)]]).join('');for(const [colors,positions] of [[CORNER_COLOR,CORNER_FACELET],[EDGE_COLOR,EDGE_FACELET]])for(let i=0;i<colors.length;i++){const target=relabel(colors[i]);const j=colors.findIndex(s=>[...target].every(f=>s.includes(f)));for(let k=0;k<target.length;k++)dst[positions[j][colors[j].indexOf(target[k])]]=relabel(src[positions[i][k]]);}for(let i=0;i<6;i++)dst[9*i+4]=FACES[i];return Cube.fromFacelets(dst.join(''));}
+export function inverse(c){const r=new Cube();for(let i=0;i<8;i++){r.cp[c.cp[i]]=i;r.co[c.cp[i]]=(3-c.co[i])%3;}for(let i=0;i<12;i++){r.ep[c.ep[i]]=i;r.eo[c.ep[i]]=c.eo[i];}return r;}
