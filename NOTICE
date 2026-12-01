@@ -41,3 +41,7 @@ work budget. The release driver and validator are separate local implementations
 The joint-pruning revision adds expanded byte pruning tables, a
 symmetry-reduced radius-eight G1 pattern database generated in memory,
 and controlled restarts with different phase boundaries and move order.
+
+This revision precomputes orientation transitions and searches shorter
+residual cubes between candidate openings and endings. The submitted
+JavaScript is compacted with Terser.
