@@ -37,3 +37,7 @@ Used under the MIT option documented in the upstream README.
 The upstream MIT license is reproduced in vendor/LICENSE.
 Local changes add typed transition tables, premove limits and a deterministic
 work budget. The release driver and validator are separate local implementations.
+
+The joint-pruning revision adds expanded byte pruning tables, a
+symmetry-reduced radius-eight G1 pattern database generated in memory,
+and controlled restarts with different phase boundaries and move order.
