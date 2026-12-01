@@ -48,3 +48,6 @@ JavaScript is compacted with Terser.
 
 This revision stores the exact G1 construction frontier in fixed-size
 typed blocks and reuses expanded coordinate transitions during construction.
+
+This revision ranks two-ended residuals by their three-axis G1 bounds
+and tests diverse opening and ending faces under a fixed work budget.
