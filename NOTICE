@@ -45,3 +45,6 @@ and controlled restarts with different phase boundaries and move order.
 This revision precomputes orientation transitions and searches shorter
 residual cubes between candidate openings and endings. The submitted
 JavaScript is compacted with Terser.
+
+This revision stores the exact G1 construction frontier in fixed-size
+typed blocks and reuses expanded coordinate transitions during construction.
