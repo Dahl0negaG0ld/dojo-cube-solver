@@ -1,1 +1,98 @@
-import{mkdirSync as e,readdirSync as t,readFileSync as o,writeFileSync as n}from"node:fs";import{join as s}from"node:path";import{Cube as r,parseMoves as l,moveName as c,rotate as i,inverse as a}from"./cube.mjs";import f from"./vendor/min2phase.cjs";const h=process.env.MAKEFUN_INPUT_DIR??"/input",b=process.env.MAKEFUN_OUTPUT_DIR??"/output",u=[[0,4,5,3,1,2],[3,1,5,0,4,2],[3,4,2,0,1,5]],p=[2,5,9],m=(e,t)=>t.best.length-e.best.length;let g=23e5,w=46e6;function d(t,o,r=null){let i=l(o);if(i&&(r&&(i=i.map(e=>3*r.indexOf(e/3|0)+e%3)),!(t.best&&i.length>=t.best.length))){if(!t.cube.clone().apply(i).isSolved())throw Error("Invalid solution for "+t.id);t.best=i,e(s(b,t.id),{recursive:!0}),n(s(b,t.id,"solution.txt"),i.map(c).join(" ")+"\n")}}function M(e,t,o,n=null,s=!1){const r=Math.min(g,o);if(r<=0||w<=0||s&&t.workExhausted)return;t.workLimit=Math.min(w,9e5+180*o);const l=n?i(e.cube,n).toFacelets():e.facelets,c=e.best?e.best.length-1:27,a=s?t.next(r,r,0):t.solution(l,c,r,r,0);g-=t.probe,w-=t.work,d(e,a,n)}f.initFull();const k=t(h).sort().map(e=>{const t=o(s(h,e,"cube.txt"),"utf8").trim(),n={id:e,facelets:t,cube:r.fromFacelets(t),best:null,search:new f.Search};if(M(n,n.search,12e3),n.best||M(n,n.search,12e3,null,!0),!n.best){const e=new f.Search;e.workLimit=25e5;const t=e.solution(n.facelets,30,25e3,0);w-=e.work,g-=e.probe,d(n,t)}if(!n.best)throw Error("No initial solution for "+e);return n});for(const e of[...k].sort(m)){if(e.best.length<=15)continue;const t=e.best.length>=18?62e3:17===e.best.length?31e3:9e3;M(e,e.search,t,null,!0)}for(const e of[...k].sort(m))if(!(e.best.length<=15))for(const[t,o]of u.entries()){const n=e.best.length;if(n<=15)break;const s=new f.Search;s.preMoveLimit=p[t],s.order=t+1,s.phase2Limit=[10,12,13][t],s.allowOppositePremoves=1===t,M(e,s,n>=18?36e3:17===n?8e3:3e3,o)}for(const e of[...k].sort(m)){if(e.best.length<=16)break;M(e,e.search,e.best.length>=18?58e3:27e3,null,!0)}for(const e of[...k].sort(m)){if(e.best.length<=15||g<=0||w<=0)break;const t=a(e.cube);for(const o of[4,10]){const n=new f.Search;n.preMoveLimit=o,n.order=4===o?3:1,n.phase1Floor=4===o?10:11,n.phase2Limit=4===o?10:9,n.allowOppositePremoves=!0;const s=Math.min(g,e.best.length>=18?54e3:26e3);if(s<=0||w<=0)break;n.workLimit=Math.min(w,9e5+180*s);const r=n.solution(t.toFacelets(),e.best.length-1,s,s);g-=n.probe,w-=n.work;const i=l(r);i&&d(e,i.reverse().map(e=>c(3*(e/3|0)+2-e%3)).join(" "))}}function v(e){const t=3*Math.floor(e/3);return[e,t+(e+1)%3,t+(e+2)%3]}function L(e){const t=[];for(const o of e){const e=Math.floor(o/3);let n=t.length-1;if(n>=0&&3===Math.abs(e-Math.floor(t[n]/3))&&n--,n>=0&&Math.floor(t[n]/3)===e){const s=(t[n]%3+o%3+2)%4;s?t[n]=3*e+s-1:t.splice(n,1)}else t.push(o)}return t}let F=1e7;for(const e of[...k].sort(m)){if(e.best.length<16||F<=0)break;const t=[...e.best],o=v(t[0]).map(e=>[e]).concat([t.slice(0,2)]),n=v(t.at(-1)).map(e=>[e]).concat([t.slice(-2)]);for(const t of o)for(const o of n){if(F<=0||e.best.length<=15)break;const n=(new r).apply(o).cornerMultiply(e.cube).edgeMultiply(e.cube).apply(t),s=new f.Search;s.preMoveLimit=3,s.workLimit=Math.min(F,e.best.length>16?115e3:48e3);const i=e.best.length-t.length-o.length-1,a=s.solution(n.toFacelets(),i,4e3,0);F-=s.work;const h=l(a);h&&d(e,L(t.concat(h,o)).map(c).join(" "))}}for(const e of k)console.log(e.id,e.best.length);console.log("Search work used",46e6-w,"probes used",23e5-g);
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Cube, parseMoves, moveName, rotate, inverse } from './cube.mjs';
+import engine from './vendor/min2phase.cjs';
+
+const input = process.env.MAKEFUN_INPUT_DIR ?? '/input';
+const output = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const flips = [[0, 4, 5, 3, 1, 2], [3, 1, 5, 0, 4, 2], [3, 4, 2, 0, 1, 5]];
+const caps = [2, 5, 9];
+const byLength = (a, b) => b.best.length - a.best.length;
+let remaining = 2_300_000;
+let workRemaining = 46_000_000;
+
+function accept(entry, result, map = null) {
+  let moves = parseMoves(result);
+  if (!moves) return;
+  if (map) moves = moves.map(move => map.indexOf((move / 3) | 0) * 3 + move % 3);
+  if (entry.best && moves.length >= entry.best.length) return;
+  if (!entry.cube.clone().apply(moves).isSolved()) throw Error('Invalid solution for ' + entry.id);
+  entry.best = moves;
+  mkdirSync(join(output, entry.id), { recursive: true });
+  writeFileSync(join(output, entry.id, 'solution.txt'), moves.map(moveName).join(' ') + '\n');
+}
+
+function run(entry, search, allowance, map = null, resume = false) {
+  const probes = Math.min(remaining, allowance);
+  if (probes <= 0 || workRemaining <= 0 || (resume && search.workExhausted)) return;
+  search.workLimit = Math.min(workRemaining, 900_000 + allowance * 180);
+  const facelets = map ? rotate(entry.cube, map).toFacelets() : entry.facelets;
+  const max = entry.best ? entry.best.length - 1 : 27;
+  const result = resume ? search.next(probes, probes, 0) : search.solution(facelets, max, probes, probes, 0);
+  remaining -= search.probe;
+  workRemaining -= search.work;
+  accept(entry, result, map);
+}
+
+engine.initFull();
+const entries = readdirSync(input).sort().map(id => {
+  const facelets = readFileSync(join(input, id, 'cube.txt'), 'utf8').trim();
+  const entry = { id, facelets, cube: Cube.fromFacelets(facelets), best: null, search: new engine.Search() };
+  run(entry, entry.search, 12000);
+  if (!entry.best) run(entry, entry.search, 12_000, null, true);
+  if (!entry.best) {
+    const fallback = new engine.Search();
+    fallback.workLimit = 2_500_000;
+    const result = fallback.solution(entry.facelets, 30, 25_000, 0);
+    workRemaining -= fallback.work;
+    remaining -= fallback.probe;
+    accept(entry, result);
+  }
+  if (!entry.best) throw Error('No initial solution for ' + id);
+  return entry;
+});
+
+// Each lane keeps a resumable search, including its premove traversal.
+const lanes = [];
+for (const entry of entries) {
+  for (let axis = 0; axis < 3; axis++) {
+    const search = new engine.Search();
+    search.axisMask = (1 << axis) | (1 << (axis + 3));
+    search.order = axis;
+    search.preMoveLimit = [7, 12, 9][axis];
+    search.allowOppositePremoves = true;
+    lanes.push({entry, search, rate:0, estimate:Infinity, work:0, dry:0, started:false, done:false});
+  }
+}
+let budget = 46_000_000 - (46_000_000 - workRemaining) + 10_000_000;
+function advance(lane) {
+  const {entry,search} = lane;
+  if (entry.best.length <= 14 || budget <= 0) return;
+  search.workLimit = Math.min(budget, 900_000);
+  const limit = entry.best.length - 1;
+  if (lane.started) search.sol = Math.min(search.sol, limit + 1);
+  const answer = lane.started
+    ? search.next(9_000, 9_000, 0)
+    : search.solution(entry.facelets, limit, 9_000, 9_000, 0);
+  lane.started = true;
+  budget -= search.work;
+  lane.work += search.work;
+  lane.rate = 0.5 * lane.rate + 0.5 * search.productive * 1e6 / Math.max(1, search.work);
+  lane.estimate = Math.min(lane.estimate, search.bestEstimate);
+  const old = entry.best.length;
+  accept(entry,answer);
+  lane.dry = search.productive === 0 && old === entry.best.length ? lane.dry + 1 : 0;
+  lane.done = search.workExhausted || answer === 'Error 7' || lane.dry >= 3 || lane.work >= 4_000_000;
+}
+for (const lane of lanes) advance(lane);
+while (budget > 0) {
+  const active = lanes.filter(lane => !lane.done && lane.entry.best.length > 14);
+  if (!active.length) break;
+  const priority = lane => (lane.entry.best.length - 15) * 4
+    + 3 * Math.min(2, lane.entry.best.length - lane.estimate)
+    + Math.log1p(lane.rate) - lane.work / 400_000;
+  active.sort((a,b) => priority(b) - priority(a));
+  advance(active[0]);
+}
+for (const entry of entries) console.log(entry.id, entry.best.length);
+console.log("Search work used", 46_000_000 - workRemaining, "probes used", 2_300_000 - remaining);
