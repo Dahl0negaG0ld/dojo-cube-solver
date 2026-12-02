@@ -65,6 +65,7 @@ for (const entry of entries) {
   }
 }
 let budget = 46_000_000 - (46_000_000 - workRemaining) + 10_000_000;
+let extending = false;
 function advance(lane) {
   const {entry,search} = lane;
   if (entry.best.length <= 14 || budget <= 0) return;
@@ -82,7 +83,7 @@ function advance(lane) {
   const old = entry.best.length;
   accept(entry,answer);
   lane.dry = search.productive === 0 && old === entry.best.length ? lane.dry + 1 : 0;
-  lane.done = search.workExhausted || answer === 'Error 7' || lane.dry >= 3 || lane.work >= 4_000_000;
+  lane.done = search.workExhausted || answer === 'Error 7' || lane.dry >= 3 || lane.work >= (extending ? 7_000_000 : 4_000_000);
 }
 for (const lane of lanes) advance(lane);
 while (budget > 0) {
@@ -92,6 +93,18 @@ while (budget > 0) {
     + 3 * Math.min(2, lane.entry.best.length - lane.estimate)
     + Math.log1p(lane.rate) - lane.work / 400_000;
   active.sort((a,b) => priority(b) - priority(a));
+  advance(active[0]);
+}
+
+extending = true;
+// Reopen resumable lanes after their first retirement, preserving incumbents.
+budget = Math.max(0, 60_000_000 - engine.workUsed());
+const deeper = lanes.filter(lane => !lane.search.workExhausted && lane.started && lane.entry.best.length > 15);
+for (const lane of deeper) { lane.done = false; lane.dry = 0; }
+while (budget > 0) {
+  const active = deeper.filter(lane => !lane.done && lane.entry.best.length > 15);
+  if (!active.length) break;
+  active.sort((a,b) => (b.entry.best.length - a.entry.best.length)*500_000 + a.work-b.work);
   advance(active[0]);
 }
 for (const entry of entries) console.log(entry.id, entry.best.length);

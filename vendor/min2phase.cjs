@@ -1517,6 +1517,7 @@ var min2phase = (function() {
 
 	return {
 		Search: Search,
+		workUsed: () => totals.work,
 		solve: function(facelet) {
 			return new Search().solution(facelet);
 		},
